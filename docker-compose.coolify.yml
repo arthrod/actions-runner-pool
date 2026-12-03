@@ -1,0 +1,107 @@
+# gharp on Coolify (Docker Compose build pack).
+#
+# In Coolify: New Resource -> this Git repo -> Build Pack "Docker Compose",
+# Docker Compose Location "/docker-compose.coolify.yml".
+# Domain for service "gharp": https://runners.rodrigues.ai:8080
+# (the ":8080" suffix tells Coolify's proxy which container port to route;
+# the public URL stays https://runners.rodrigues.ai).
+#
+# Every ${VAR:-default} below appears in Coolify's Environment Variables
+# tab; see .env.example for what each one does. ${VAR:?} means required.
+#
+# Version pinning:
+#   * gharp itself is built from this repo's Dockerfile, so the deployed
+#     commit pins the code; Go modules are pinned by go.sum and the base
+#     images in the Dockerfile are pinned by tag + digest.
+#   * The runner image is pinned by tag + digest below. Renovate updates
+#     it through the "renovate:" comment, so leave RUNNER_IMAGE unset in
+#     Coolify unless you need to override it.
+
+services:
+  gharp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      # Public URL GitHub calls. Fixed once /setup creates the GitHub App.
+      BASE_URL: ${BASE_URL:-https://runners.rodrigues.ai}
+      PORT: "8080"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+      # Admin/dashboard bearer token. Required: this is internet-facing.
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN (openssl rand -hex 32)}
+      # Turn on only while you need retry/cancel or credential rotation.
+      ALLOW_ADMIN_EDIT: ${ALLOW_ADMIN_EDIT:-false}
+
+      # Public repos are dropped unless listed here (owner/repo, comma-separated).
+      ALLOW_PUBLIC_REPOS: "false"
+      REPO_ALLOWLIST: ${REPO_ALLOWLIST:-}
+
+      # Pool sizing and job routing.
+      MAX_CONCURRENT_RUNNERS: ${MAX_CONCURRENT_RUNNERS:-3}
+      RUNNER_LABELS: ${RUNNER_LABELS:-self-hosted,linux,x64}
+      RUNNER_DYNAMIC_LABEL_PREFIXES: ${RUNNER_DYNAMIC_LABEL_PREFIXES:-gharp-}
+      RUNNER_MAX_LIFETIME: ${RUNNER_MAX_LIFETIME:-3h}
+      SHUTDOWN_DRAIN_TIMEOUT: ${SHUTDOWN_DRAIN_TIMEOUT:-30s}
+
+      # renovate: datasource=docker depName=myoung34/github-runner
+      RUNNER_IMAGE: ${RUNNER_IMAGE:-myoung34/github-runner:2.338.2-ubuntu-noble@sha256:23e3a4a1da30de5b462ad0ae13d901288e803a688075c3b9b5bb79b7148c07fa}
+
+      # Per-runner workdirs live on the host under this path; gharp deletes
+      # them after each job and sweeps leftovers every 5 minutes.
+      RUNNER_WORKDIR_ROOT: /tmp/gharp
+
+      # Only removes dangling images, so Coolify's own images and volumes
+      # are untouched. Don't change this to `docker system prune` on a
+      # Coolify host: that also deletes stopped Coolify containers and volumes.
+      MAINTENANCE_COMMAND: ${MAINTENANCE_COMMAND:-["docker","image","prune","-f","--filter","until=72h"]}
+      MAINTENANCE_INTERVAL: ${MAINTENANCE_INTERVAL:-12h}
+
+      # One-shot ephemeral runner per job (JSON argv, no shell). YAML `>-`
+      # folds it to a single line. CPU/memory caps keep a runaway job
+      # from starving the other Coolify apps on this host.
+      RUNNER_COMMAND: >-
+        [
+          "docker","run","--rm","-d",
+          "--name","{{.ContainerName}}",
+          "--network","${RUNNER_NETWORK:-bridge}",
+          "--cpus","${RUNNER_CPUS:-4}",
+          "--memory","${RUNNER_MEMORY:-8g}",
+          "--pids-limit","4096",
+          "--log-opt","max-size=10m",
+          "--log-opt","max-file=3",
+          "-v","/var/run/docker.sock:/var/run/docker.sock",
+          "-v","/tmp/gharp/{{.ContainerName}}/_work:/tmp/gharp/{{.ContainerName}}/_work",
+          "-e","REPO_URL={{.RepoURL}}",
+          "-e","RUNNER_TOKEN={{.RegistrationToken}}",
+          "-e","RUNNER_NAME={{.RunnerName}}",
+          "-e","LABELS={{.Labels}}",
+          "-e","RUNNER_WORKDIR=/tmp/gharp/{{.ContainerName}}/_work",
+          "-e","EPHEMERAL=1",
+          "{{.Image}}"
+        ]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - gharp-data:/data
+      # Same path inside gharp and on the host, so the -v sources in
+      # RUNNER_COMMAND resolve the same way from both.
+      - /tmp/gharp:/tmp/gharp
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 5s
+      timeout: 20s
+      retries: 10
+      start_period: 10s
+    # Gives gharp time to finish an in-flight dispatch (SHUTDOWN_DRAIN_TIMEOUT).
+    stop_grace_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  gharp-data:

@@ -64,11 +64,21 @@ services:
       # One-shot ephemeral runner per job (JSON argv, no shell). YAML `>-`
       # folds it to a single line. CPU/memory caps keep a runaway job
       # from starving the other Coolify apps on this host.
+      #
+      # Package caching through Artifact Keeper (arthrod/artifact-keeper,
+      # docker-compose.coolify.yml): runners join the "ci-cache" network,
+      # where its backend answers as http://artifact-keeper:8080, and get
+      # npm / pip / uv / Go settings pointing at it. Cargo has no env-var
+      # source replacement, so a host directory holding a cargo
+      # config.toml is mounted at /.cargo (cargo reads it from every
+      # working directory). A missing directory is created empty by
+      # Docker, which just means no cargo cache. Docker pulls go through
+      # the host daemon's registry mirror instead (see Artifact Keeper).
       RUNNER_COMMAND: >-
         [
           "docker","run","--rm","-d",
           "--name","{{.ContainerName}}",
-          "--network","${RUNNER_NETWORK:-bridge}",
+          "--network","${RUNNER_NETWORK:-ci-cache}",
           "--cpus","${RUNNER_CPUS:-4}",
           "--memory","${RUNNER_MEMORY:-8g}",
           "--pids-limit","4096",
@@ -82,6 +92,13 @@ services:
           "-e","LABELS={{.Labels}}",
           "-e","RUNNER_WORKDIR=/tmp/gharp/{{.ContainerName}}/_work",
           "-e","EPHEMERAL=1",
+          "-e","NPM_CONFIG_REGISTRY=${ARTIFACT_KEEPER_URL:-http://artifact-keeper:8080}/npm/npm-remote/",
+          "-e","PIP_INDEX_URL=${ARTIFACT_KEEPER_URL:-http://artifact-keeper:8080}/pypi/pypi-remote/simple/",
+          "-e","PIP_TRUSTED_HOST=${ARTIFACT_KEEPER_HOST:-artifact-keeper}",
+          "-e","UV_DEFAULT_INDEX=${ARTIFACT_KEEPER_URL:-http://artifact-keeper:8080}/pypi/pypi-remote/simple/",
+          "-e","UV_INSECURE_HOST=${ARTIFACT_KEEPER_HOST:-artifact-keeper}",
+          "-e","GOPROXY=${ARTIFACT_KEEPER_URL:-http://artifact-keeper:8080}/go/go-remote,https://proxy.golang.org,direct",
+          "-v","${RUNNER_CARGO_CONFIG_DIR:-/data/gharp/cargo}:/.cargo:ro",
           "{{.Image}}"
         ]
     volumes:

@@ -2,9 +2,10 @@
 #
 # In Coolify: New Resource -> this Git repo -> Build Pack "Docker Compose",
 # Docker Compose Location "/docker-compose.coolify.yml".
-# Domain for service "gharp": https://runners.rodrigues.ai:8080
-# (the ":8080" suffix tells Coolify's proxy which container port to route;
-# the public URL stays https://runners.rodrigues.ai).
+# Domain for service "gharp": https://runners.rodrigues.ai (no port).
+# Coolify's proxy forwards to container port 80 when the domain has no
+# port suffix, so gharp listens on 80 inside the container. Public traffic
+# is HTTPS 443 at Cloudflare and Coolify's proxy.
 #
 # Every ${VAR:-default} below appears in Coolify's Environment Variables
 # tab; see .env.example for what each one does. ${VAR:?} means required.
@@ -24,11 +25,11 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     expose:
-      - "8080"
+      - "80"
     environment:
       # Public URL GitHub calls. Fixed once /setup creates the GitHub App.
       BASE_URL: ${BASE_URL:-https://runners.rodrigues.ai}
-      PORT: "8080"
+      PORT: "80"
       LOG_LEVEL: ${LOG_LEVEL:-info}
 
       # Admin/dashboard bearer token. Required: this is internet-facing.
@@ -90,7 +91,7 @@ services:
       # RUNNER_COMMAND resolve the same way from both.
       - /tmp/gharp:/tmp/gharp
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/healthz || exit 1"]
       interval: 5s
       timeout: 20s
       retries: 10

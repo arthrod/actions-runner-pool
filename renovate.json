@@ -1,0 +1,102 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "forkProcessing": "enabled",
+  "baseBranchPatterns": [
+    "deploy"
+  ],
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":dependencyDashboard",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests",
+    ":maintainLockFilesWeekly"
+  ],
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "prConcurrentLimit": 5,
+  "minimumReleaseAge": "3 days",
+  "postUpdateOptions": [
+    "gomodTidy",
+    "gomodUpdateImportPaths"
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": [
+      "security"
+    ],
+    "schedule": [
+      "at any time"
+    ],
+    "minimumReleaseAge": null
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Docker images pinned inside env values (e.g. RUNNER_IMAGE) marked with a renovate comment",
+      "managerFilePatterns": [
+        "/(^|/)docker-compose[^/]*\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*[A-Z_]+:\\s*\\$\\{[A-Z_]+:-[^:@}]+:(?<currentValue>[^@}\\s]+)(@(?<currentDigest>sha256:[a-f0-9]+))?\\}"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Group Go module minor/patch updates",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "groupName": "go modules"
+    },
+    {
+      "description": "Group GitHub Actions minor/patch/digest updates and automerge them",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pinDigest"
+      ],
+      "groupName": "github actions",
+      "automerge": true
+    },
+    {
+      "description": "Group Playwright/test tooling",
+      "matchFileNames": [
+        "tests/**"
+      ],
+      "groupName": "test tooling",
+      "automerge": true
+    },
+    {
+      "description": "Keep the Go toolchain image in step with alpine",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "golang",
+        "alpine"
+      ],
+      "groupName": "base images"
+    },
+    {
+      "description": "Actions runner: keep the ubuntu-noble variant and update promptly (GitHub stops accepting old runner versions)",
+      "matchPackageNames": [
+        "myoung34/github-runner"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>ubuntu-noble)$",
+      "minimumReleaseAge": "1 day",
+      "automerge": true
+    }
+  ]
+}

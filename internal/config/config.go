@@ -69,7 +69,14 @@ type Config struct {
 	RepoAllowlist  []string
 	// RepoAllowlistSet is the precomputed lower-cased + trimmed set of
 	// public repositories allowed even when AllowPublicRepos is false.
-	RepoAllowlistSet     map[string]struct{}
+	RepoAllowlistSet map[string]struct{}
+	// AllowedOwners restricts which repository owners (users or orgs) may
+	// get runners at all, public or private. Empty means no owner check:
+	// any installation of the GitHub App is served. Set it whenever the
+	// App is public, since anyone can then install it.
+	AllowedOwners []string
+	// AllowedOwnerSet is the precomputed lower-cased + trimmed AllowedOwners.
+	AllowedOwnerSet      map[string]struct{}
 	MaxConcurrentRunners int
 	// RunnerMaxLifetime caps how long a runner row can stay in the
 	// active set before the reconciler force-removes its container and
@@ -146,6 +153,7 @@ func Load() (*Config, error) {
 		AllowPublicRepos: envBool("ALLOW_PUBLIC_REPOS"),
 		AllowAdminEdit:   envBool("ALLOW_ADMIN_EDIT"),
 		RepoAllowlist:    parseList(os.Getenv("REPO_ALLOWLIST")),
+		AllowedOwners:    parseList(os.Getenv("ALLOWED_OWNERS")),
 		LogLevel:         parseLogLevel(envOr("LOG_LEVEL", "info")),
 	}
 
@@ -206,6 +214,12 @@ func Load() (*Config, error) {
 	c.RepoAllowlistSet = make(map[string]struct{}, len(c.RepoAllowlist))
 	for _, repo := range c.RepoAllowlist {
 		c.RepoAllowlistSet[strings.ToLower(strings.TrimSpace(repo))] = struct{}{}
+	}
+	if len(c.AllowedOwners) > 0 {
+		c.AllowedOwnerSet = make(map[string]struct{}, len(c.AllowedOwners))
+		for _, owner := range c.AllowedOwners {
+			c.AllowedOwnerSet[strings.ToLower(strings.TrimSpace(owner))] = struct{}{}
+		}
 	}
 
 	joined := strings.Join(c.RunnerCommand, " ")

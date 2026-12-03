@@ -622,3 +622,23 @@ func TestLoad_MaintenanceCommand_OnlyCommandNoInterval(t *testing.T) {
 		}
 	})
 }
+
+func TestLoad_AllowedOwners(t *testing.T) {
+	withEnv(t, map[string]string{
+		"BASE_URL":       "https://example.test",
+		"ALLOWED_OWNERS": " Arthrod, ,jandira-tech,",
+	}, func() {
+		c, err := Load()
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		if !equalStrings(c.AllowedOwners, []string{"Arthrod", "jandira-tech"}) {
+			t.Errorf("AllowedOwners = %v", c.AllowedOwners)
+		}
+		for _, o := range []string{"arthrod", "jandira-tech"} {
+			if _, ok := c.AllowedOwnerSet[o]; !ok {
+				t.Errorf("AllowedOwnerSet missing %s: %+v", o, c.AllowedOwnerSet)
+			}
+		}
+	})
+}

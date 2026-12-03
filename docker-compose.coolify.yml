@@ -37,9 +37,14 @@ services:
       # Turn on only while you need retry/cancel or credential rotation.
       ALLOW_ADMIN_EDIT: ${ALLOW_ADMIN_EDIT:-false}
 
+      # Only repos owned by these accounts get runners (needed because the
+      # App must be public to be installed on the jandira-tech org).
+      ALLOWED_OWNERS: ${ALLOWED_OWNERS:-arthrod,jandira-tech}
       # Public repos are dropped unless listed here (owner/repo, comma-separated).
+      # Default: every jandira-tech repo, arthrod's own public repos, and
+      # arthrod/jubarte. Private repos only need the App installed.
       ALLOW_PUBLIC_REPOS: "false"
-      REPO_ALLOWLIST: ${REPO_ALLOWLIST:-}
+      REPO_ALLOWLIST: ${REPO_ALLOWLIST:-arthrod/1-carta-para-isis,arthrod/ai-pr-reviewer,arthrod/amd_pii_generator,arthrod/app-gestao-advocacia,arthrod/arthrod,arthrod/bench-ops,arthrod/benchmarks-law,arthrod/brief_analyzer,arthrod/claude-code-system-prompts,arthrod/clause-extract,arthrod/conejo-skills,arthrod/contractrec,arthrod/contract_translator,arthrod/digest-law-us,arthrod/digest-law-us-old,arthrod/Docxodus-oldold,arthrod/editors-arena,arthrod/editors_trial,arthrod/elicitation-lab-real,arthrod/gliner-looong,arthrod/gliner-onnx-benchmark,arthrod/gliner-training-utils,arthrod/html-to-docx,arthrod/html-to-docx2,arthrod/jubarte,arthrod/Legal-API,arthrod/Legal-Eaze,arthrod/legal-taxonomy,arthrod/modal-for-noobs,arthrod/n8n-nodes-docx-diff,arthrod/open-docs,arthrod/open-docs-viewer,arthrod/open-legal-artifacts,arthrod/PhD_framework,arthrod/pii_showcase,arthrod/planalto_dot2dict,arthrod/playbook-generator-bun,arthrod/prompting-for-attorneys,arthrod/ptbr_gliner_showcase,arthrod/pydantic-ai-pr-reviewer,arthrod/redline-endpoint,arthrod/redline-reports,arthrod/sec-edgar-bulker,arthrod/sec-parser-2,arthrod/secagrextractor,arthrod/secdoctodict,arthrod/tabajara-stemmer,arthrod/teachable-design,arthrod/Tourcicero,arthrod/_templater,arthrod/_template_py,jandira-tech/.github,jandira-tech/docboss,jandira-tech/docx-validate,jandira-tech/elicitation-lab,jandira-tech/gliner-opf-ptbr-pii-demo,jandira-tech/gliner-ptbr-pii-demo,jandira-tech/inhouse-intake,jandira-tech/intake-demo,jandira-tech/jubarte,jandira-tech/jubarte-claude-plugin,jandira-tech/jubarte-history,jandira-tech/jubarte-pdf,jandira-tech/jubarte-test-corpus,jandira-tech/justtshtml,jandira-tech/live-contracts,jandira-tech/neurotic_docx_bench,jandira-tech/ooxmlsdk,jandira-tech/playbook-generator,jandira-tech/ptbr-sampler,jandira-tech/tag-move-probe}
 
       # Pool sizing and job routing.
       MAX_CONCURRENT_RUNNERS: ${MAX_CONCURRENT_RUNNERS:-3}

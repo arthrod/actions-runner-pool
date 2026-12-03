@@ -689,3 +689,41 @@ func TestLabelsMatch_SupersetSemantics(t *testing.T) {
 		})
 	}
 }
+
+func TestWebhook_AllowedOwners(t *testing.T) {
+	cases := []struct {
+		name       string
+		fullName   string
+		owners     map[string]struct{}
+		wantInsert bool
+	}{
+		{"unset allows any owner", "stranger/private", nil, true},
+		{"listed owner proceeds", "Jandira-Tech/app", map[string]struct{}{"jandira-tech": {}}, true},
+		{"unlisted owner dropped", "stranger/private", map[string]struct{}{"arthrod": {}}, false},
+		{"malformed full_name dropped", "noslash", map[string]struct{}{"arthrod": {}}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			body := []byte(`{
+				"action": "queued",
+				"workflow_job": {"id": 777, "labels": ["self-hosted"]},
+				"repository": {"full_name": "` + tc.fullName + `", "private": true},
+				"installation": {"id": 99}
+			}`)
+			st := storeWithSecret(testWebhookSecret)
+			sch := &spyEnqueuer{}
+			h := newWebhookHandler(t, st, sch, nil)
+			h.Cfg.AllowedOwnerSet = tc.owners
+			rr := postWebhook(t, h, "workflow_job", body, sign(testWebhookSecret, body))
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status = %d", rr.Code)
+			}
+			if got := len(st.insertedJobs) == 1; got != tc.wantInsert {
+				t.Errorf("inserted = %v, want %v (%+v)", got, tc.wantInsert, st.insertedJobs)
+			}
+			if !tc.wantInsert && len(st.upsertedRepoInstallation) != 0 {
+				t.Errorf("expected no lazy repo upsert, got %+v", st.upsertedRepoInstallation)
+			}
+		})
+	}
+}

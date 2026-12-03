@@ -257,6 +257,16 @@ func (h *WebhookHandler) handleWorkflowJob(w http.ResponseWriter, r *http.Reques
 
 	switch ev.Action {
 	case "queued":
+		if !h.ownerAllowed(ev.Repository) {
+			if h.Log != nil {
+				h.Log.Warn("webhook: repo owner not in ALLOWED_OWNERS, dropped",
+					"repo", ev.Repository.FullName,
+					"job_id", ev.WorkflowJob.ID,
+				)
+			}
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		if !h.publicRepoAllowed(ev.Repository) {
 			if h.Log != nil {
 				h.Log.Warn("webhook: public repo dropped",
@@ -344,6 +354,20 @@ func (h *WebhookHandler) handleWorkflowJob(w http.ResponseWriter, r *http.Reques
 	default:
 		w.WriteHeader(http.StatusOK)
 	}
+}
+
+// ownerAllowed reports whether the repository's owner is in ALLOWED_OWNERS.
+// An empty set disables the check.
+func (h *WebhookHandler) ownerAllowed(repo scheduler.Repository) bool {
+	if h.Cfg == nil || len(h.Cfg.AllowedOwnerSet) == 0 {
+		return true
+	}
+	owner, _, ok := strings.Cut(strings.TrimSpace(repo.FullName), "/")
+	if !ok || owner == "" {
+		return false
+	}
+	_, allowed := h.Cfg.AllowedOwnerSet[strings.ToLower(owner)]
+	return allowed
 }
 
 func (h *WebhookHandler) publicRepoAllowed(repo scheduler.Repository) bool {

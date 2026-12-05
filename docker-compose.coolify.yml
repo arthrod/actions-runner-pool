@@ -87,9 +87,6 @@ services:
           "--cpus","${RUNNER_CPUS:-4}",
           "--memory","${RUNNER_MEMORY:-8g}",
           "--pids-limit","4096",
-          # Default seccomp blocks personality(ADDR_NO_RANDOMIZE), so `setarch -R`
-          # fails and CodSpeed cannot start valgrind. Jobs already hold the host
-          # docker socket, so this widens nothing that matters.
           "--security-opt","seccomp=unconfined",
           "--log-opt","max-size=10m",
           "--log-opt","max-file=3",

@@ -56,9 +56,10 @@ services:
       # renovate: datasource=docker depName=myoung34/github-runner
       RUNNER_IMAGE: ${RUNNER_IMAGE:-myoung34/github-runner:2.338.2-ubuntu-noble@sha256:23e3a4a1da30de5b462ad0ae13d901288e803a688075c3b9b5bb79b7148c07fa}
 
-      # Per-runner workdirs live on the host under this path; gharp deletes
+      # Per-runner workdirs live on the host under this path (on disk, not the
+      # RAM-backed /tmp tmpfs, which concurrent jobs filled); gharp deletes
       # them after each job and sweeps leftovers every 5 minutes.
-      RUNNER_WORKDIR_ROOT: /tmp/gharp
+      RUNNER_WORKDIR_ROOT: /var/lib/gharp
 
       # Only removes dangling images, so Coolify's own images and volumes
       # are untouched. Don't change this to `docker system prune` on a
@@ -91,12 +92,12 @@ services:
           "--log-opt","max-size=10m",
           "--log-opt","max-file=3",
           "-v","/var/run/docker.sock:/var/run/docker.sock",
-          "-v","/tmp/gharp/{{.ContainerName}}/_work:/tmp/gharp/{{.ContainerName}}/_work",
+          "-v","/var/lib/gharp/{{.ContainerName}}/_work:/var/lib/gharp/{{.ContainerName}}/_work",
           "-e","REPO_URL={{.RepoURL}}",
           "-e","RUNNER_TOKEN={{.RegistrationToken}}",
           "-e","RUNNER_NAME={{.RunnerName}}",
           "-e","LABELS={{.Labels}}",
-          "-e","RUNNER_WORKDIR=/tmp/gharp/{{.ContainerName}}/_work",
+          "-e","RUNNER_WORKDIR=/var/lib/gharp/{{.ContainerName}}/_work",
           "-e","EPHEMERAL=1",
           "-e","NPM_CONFIG_REGISTRY=${ARTIFACT_KEEPER_URL:-http://artifact-keeper:8080}/npm/npm-remote/",
           "-e","PIP_INDEX_URL=${ARTIFACT_KEEPER_URL:-http://artifact-keeper:8080}/pypi/pypi-remote/simple/",
@@ -112,7 +113,7 @@ services:
       - gharp-data:/data
       # Same path inside gharp and on the host, so the -v sources in
       # RUNNER_COMMAND resolve the same way from both.
-      - /tmp/gharp:/tmp/gharp
+      - /var/lib/gharp:/var/lib/gharp
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/healthz || exit 1"]
       interval: 5s
